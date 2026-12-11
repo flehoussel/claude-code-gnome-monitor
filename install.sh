@@ -1,41 +1,43 @@
 #!/usr/bin/env bash
-# Installs the Claude Code session monitor (hooks + GNOME Shell extension) for the current user.
-# Nothing is installed system-wide: the scripts run through `uv run --script`
-# (isolated environment in the uv cache) and the hooks point straight at this folder.
+# Installs the Claude Code session monitor (hook + GNOME Shell extension) for the current user.
 #
-#   ./install.sh              install / update the hooks
-#   ./install.sh --uninstall  remove the hooks and the GNOME extension
+# The hook is copied to ~/.claude/hooks/ and called through $HOME, so the same
+# settings.json entry also works in a dev container that mounts ~/.claude.
+# Run this script again after any change to claude_status_hook.py.
+#
+#   ./install.sh              install / update
+#   ./install.sh --uninstall  remove the hook and the GNOME extension
 set -euo pipefail
 
 SRC="$(cd "$(dirname "$0")" && pwd)"
 SETTINGS="$HOME/.claude/settings.json"
+HOOK_NAME="claude_status_hook.py"
+HOOK_DEST="$HOME/.claude/hooks/$HOOK_NAME"
 EXT_UUID="claude-monitor@local"
 EXT_LINK="$HOME/.local/share/gnome-shell/extensions/$EXT_UUID"
 MODE="${1:-install}"
 
-UV="$(command -v uv || true)"
-if [ -z "$UV" ]; then
-  echo "✘ uv not found. Install it (no root needed): curl -LsSf https://astral.sh/uv/install.sh | sh" >&2
+if ! command -v python3 >/dev/null; then
+  echo "✘ python3 not found." >&2
   exit 1
 fi
 
 mkdir -p "$HOME/.claude"
 [ -f "$SETTINGS" ] && cp "$SETTINGS" "$SETTINGS.bak.$(date +%Y%m%d%H%M%S)"
 
-"$UV" run --quiet --no-project python - "$SETTINGS" "$MODE" "$UV" "$SRC/claude_status_hook.py" <<'PY'
+python3 - "$SETTINGS" "$MODE" "$HOOK_NAME" <<'PY'
 import json, sys
 from pathlib import Path
 
-p, mode, uv, script = Path(sys.argv[1]), sys.argv[2], sys.argv[3], sys.argv[4]
+p, mode, name = Path(sys.argv[1]), sys.argv[2], sys.argv[3]
 cfg = json.loads(p.read_text()) if p.exists() and p.read_text().strip() else {}
 hooks = cfg.setdefault("hooks", {})
-MARK = "claude_status_hook.py"
 
 # First remove any previous monitor entry (idempotent, and used for uninstalling)
 for event in list(hooks):
     entries = []
     for e in hooks[event]:
-        e["hooks"] = [h for h in e.get("hooks", []) if MARK not in h.get("command", "")]
+        e["hooks"] = [h for h in e.get("hooks", []) if name not in h.get("command", "")]
         if e["hooks"]:
             entries.append(e)
     if entries:
@@ -44,7 +46,9 @@ for event in list(hooks):
         del hooks[event]
 
 if mode == "install":
-    cmd = f'"{uv}" run --quiet --script "{script}"'
+    # $HOME is expanded by the shell that runs the hook: /home/<you> on the host,
+    # the container's home in a dev container. Without python3, the hook does nothing.
+    cmd = f'command -v python3 >/dev/null && python3 "$HOME/.claude/hooks/{name}" || true'
     hook = {"type": "command", "command": cmd, "timeout": 10}
     wanted = {
         "SessionStart": None,
@@ -67,13 +71,13 @@ p.write_text(json.dumps(cfg, indent=2, ensure_ascii=False) + "\n")
 print(f"✔ Hooks {'added to' if mode == 'install' else 'removed from'} {p}")
 PY
 
-# GNOME extension: symlink to the repository + add to the list of enabled extensions
+# GNOME extension: add to / remove from the list of enabled extensions
 # (gnome-extensions enable does not know an extension the shell has never loaded).
 set_extension_enabled() {
   command -v gsettings >/dev/null || return 0
   local current
   current="$(gsettings get org.gnome.shell enabled-extensions)"
-  "$UV" run --quiet --no-project python - "$1" "$EXT_UUID" "$current" <<'PY2' | xargs -0 -r gsettings set org.gnome.shell enabled-extensions
+  python3 - "$1" "$EXT_UUID" "$current" <<'PY2' | xargs -0 -r gsettings set org.gnome.shell enabled-extensions
 import ast, sys
 action, uuid, current = sys.argv[1:]
 lst = ast.literal_eval(current.removeprefix("@as ")) or []
@@ -83,18 +87,22 @@ PY2
 }
 
 if [ "$MODE" = "--uninstall" ]; then
+  rm -f "$HOOK_DEST"
   set_extension_enabled off
   [ -L "$EXT_LINK" ] && rm "$EXT_LINK"
   echo "✔ Uninstalled (the folder $SRC is kept)."
   exit 0
 fi
 
+mkdir -p "$(dirname "$HOOK_DEST")"
+install -m 755 "$SRC/$HOOK_NAME" "$HOOK_DEST"
+echo "✔ Hook copied: $HOOK_DEST"
+
 mkdir -p "$(dirname "$EXT_LINK")"
 ln -sfn "$SRC/gnome-extension/$EXT_UUID" "$EXT_LINK"
 set_extension_enabled on
 echo "✔ GNOME extension linked: $EXT_LINK (active after logging out and back in)"
 
-echo "✔ Installed (hooks → $SRC)"
 echo
 echo "→ Reload your VS Code windows (Ctrl+Shift+P > \"Developer: Reload Window\")"
 echo "  or start a new Claude conversation for the hooks to take effect."

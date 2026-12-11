@@ -1,12 +1,10 @@
-#!/usr/bin/env -S uv run --quiet --script
-# /// script
-# requires-python = ">=3.12"
-# dependencies = []
-# ///
+#!/usr/bin/env python3
 """Claude Code hook: records the state of each session for the GNOME extension.
 
 Called by Claude Code (VS Code or terminal) with a JSON object on stdin.
 State is written to $XDG_RUNTIME_DIR/claude-sessions/<session_id>.json
+(or $CLAUDE_SESSIONS_DIR when set, e.g. in a dev container).
+Standard library only: runs with the python3 of the host or of a dev container.
 """
 import json
 import os
@@ -14,9 +12,14 @@ import sys
 import time
 from pathlib import Path
 
-STATE_DIR = Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "claude-sessions"
+STATE_DIR = (Path(os.environ["CLAUDE_SESSIONS_DIR"]) if os.environ.get("CLAUDE_SESSIONS_DIR")
+             else Path(os.environ.get("XDG_RUNTIME_DIR") or "/tmp") / "claude-sessions")
 
 QUESTION_TYPES = {"permission_prompt", "elicitation_dialog", "agent_needs_input"}
+
+# In a container, pids do not match those of the host running the extension:
+# record none (otherwise the session would be seen as dead).
+IN_CONTAINER = Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
 
 
 def find_claude_pid():
@@ -27,6 +30,8 @@ def find_claude_pid():
     - VS Code extension: exe = .../native-binary/claude
     - CLI (native installer): argv[0] = claude, exe = ~/.local/share/claude/versions/X.Y.Z
     """
+    if IN_CONTAINER:
+        return None
     pid = os.getppid()
     for _ in range(8):
         try:

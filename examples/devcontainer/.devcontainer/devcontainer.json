@@ -1,0 +1,26 @@
+// Minimal dev container with Claude Code, visible in Claude Monitor.
+// Open examples/devcontainer in VS Code, then "Dev Containers: Reopen in Container".
+{
+    "name": "Claude Monitor example",
+    // Any image works as long as it has python3, which runs the hook.
+    "image": "mcr.microsoft.com/devcontainers/python:3",
+    "remoteUser": "vscode",
+
+    "mounts": [
+        // Claude Code settings and login, including the monitor's hook (~/.claude/hooks)
+        "source=${localEnv:HOME}/.claude,target=/home/vscode/.claude,type=bind",
+        "source=${localEnv:HOME}/.claude.json,target=/home/vscode/.claude.json,type=bind",
+        // The folder the GNOME extension watches
+        "source=${localEnv:XDG_RUNTIME_DIR}/claude-sessions,target=/tmp/claude-sessions,type=bind"
+    ],
+    // Where the hook writes; XDG_RUNTIME_DIR is left alone so VS Code can use it
+    "containerEnv": {
+        "CLAUDE_SESSIONS_DIR": "/tmp/claude-sessions"
+    },
+
+    "customizations": {
+        "vscode": {
+            "extensions": ["anthropic.claude-code"]
+        }
+    }
+}

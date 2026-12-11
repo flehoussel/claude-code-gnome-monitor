@@ -26,10 +26,7 @@ It works with Claude Code in the VS Code extension, in VS Code's integrated term
 ## Requirements
 
 - **GNOME Shell 50** (Wayland or X11)
-- **[uv](https://docs.astral.sh/uv/)**, which runs the Python hook in an isolated environment without installing anything system-wide:
-  ```bash
-  curl -LsSf https://astral.sh/uv/install.sh | sh
-  ```
+- **python3** (3.9 or later). The hook only uses the standard library.
 - **Claude Code**
 
 ## Installation
@@ -47,7 +44,8 @@ Then:
 
 The script:
 
-- adds the monitor's hooks to `~/.claude/settings.json`, after making a copy (`settings.json.bak.<date>`);
+- copies the hook to `~/.claude/hooks/claude_status_hook.py`;
+- adds the monitor's hooks to `~/.claude/settings.json`, after making a copy (`settings.json.bak.<date>`). The command finds the hook through `$HOME`, so the same entry also works in a dev container that mounts `~/.claude` (see [Dev containers](#dev-containers));
 - links `~/.local/share/gnome-shell/extensions/claude-monitor@local` to the repository folder and enables the extension.
 
 It is safe to run again: it replaces its own hooks and leaves the others alone.
@@ -58,7 +56,7 @@ It is safe to run again: it replaces its own hooks and leaves the others alone.
 ./install.sh --uninstall
 ```
 
-Removes the hooks, disables the extension and deletes its link. The repository folder is kept.
+Removes the hooks and the copied hook script, disables the extension and deletes its link. The repository folder is kept.
 
 ## How it works
 
@@ -70,7 +68,7 @@ Claude Code ──hooks──▶ claude_status_hook.py ──writes──▶ $XD
                                                 (indicator, popups, window focus)
 ```
 
-**`claude_status_hook.py`** is called by Claude Code on every session event. It writes one JSON file per session holding the project, the state, the last message, the Claude process and the host window (VS Code or a terminal).
+**`claude_status_hook.py`** is called by Claude Code on every session event. It writes nothing to Claude's output, so it costs no tokens. It writes one JSON file per session holding the project, the state, the last message, the Claude process and the host window (VS Code or a terminal).
 
 | Claude Code event                  | State           | Popup |
 |------------------------------------|-----------------|-------|
@@ -83,12 +81,38 @@ Claude Code ──hooks──▶ claude_status_hook.py ──writes──▶ $XD
 
 **The extension** (`gnome-extension/claude-monitor@local/`) watches that folder and updates the indicator and the popups. To go back to a session, it looks for the VS Code window whose title contains the project name (and opens it with `code` if there is none), or for the terminal window hosting Claude. With Terminator, it finds the exact window through `remotinator`.
 
+## Dev containers
+
+Claude Code running in a VS Code dev container shows up too, provided the container can see the hook and the host's session folder. Add this to the project's `devcontainer.json`:
+
+```jsonc
+"mounts": [
+    // the hook and its settings.json entry
+    "source=${localEnv:HOME}/.claude,target=/home/<container-user>/.claude,type=bind",
+    // the folder the GNOME extension watches
+    "source=${localEnv:XDG_RUNTIME_DIR}/claude-sessions,target=/tmp/claude-sessions,type=bind"
+],
+// where the hook writes inside the container
+"containerEnv": {
+    "CLAUDE_SESSIONS_DIR": "/tmp/claude-sessions"
+}
+```
+
+Do not mount the folder under the host's `XDG_RUNTIME_DIR` path inside the container: Docker would create that parent as root, and VS Code could no longer write its own sockets there.
+
+Then rebuild the container (*Dev Containers: Rebuild Container*).
+
+A complete minimal example is in [`examples/devcontainer`](examples/devcontainer/.devcontainer/devcontainer.json): open that folder in VS Code and choose *Dev Containers: Reopen in Container*.
+
+- The container needs `python3`. Without it, the hook does nothing and the session does not show up.
+- The container user must have the same uid as you on the host to write in the session folder. Dev containers do this by default (`updateRemoteUserUID`).
+- The session folder must exist when the container starts. The extension creates it when GNOME loads it.
+- In a container, the hook does not record the Claude process (its pid means nothing on the host). If the container stops without the conversation being closed, its session stays in the menu for up to 12 hours.
+
 ## Development
 
-The hook and the extension point straight at the repository:
-
-- a change to **`claude_status_hook.py`** applies from the next Claude event;
-- a change to **the extension** needs a log out and log back in: under Wayland, GNOME Shell cannot reload an extension in place.
+- After changing **`claude_status_hook.py`**, run `./install.sh` again to copy it to `~/.claude/hooks/`.
+- **The extension** is linked from the repository, but a change needs a log out and log back in: under Wayland, GNOME Shell cannot reload an extension in place.
 
 ### Troubleshooting
 
@@ -104,7 +128,7 @@ A session does not show up: check that the hooks are installed (`grep claude_sta
 To simulate a session by hand:
 
 ```bash
-hook() { echo "$1" | uv run --quiet --script claude_status_hook.py; }
+hook() { echo "$1" | python3 ~/.claude/hooks/claude_status_hook.py; }
 hook '{"hook_event_name":"Stop","session_id":"test","cwd":"'"$PWD"'","last_assistant_message":"Done!"}'
 sleep 10
 hook '{"hook_event_name":"SessionEnd","session_id":"test"}'
