@@ -1,0 +1,40 @@
+/* ---------- popups ---------- */
+.cm-popup {
+  padding: 10px 14px;
+  border-radius: 12px;
+  color: #ffffff;
+  spacing: 4px;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+}
+.cm-popup-done { background-color: rgba(31, 157, 85, 0.96); }
+.cm-popup-question { background-color: rgba(214, 69, 69, 0.96); }
+.cm-popup:hover { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 0 0 2px rgba(255, 255, 255, 0.35); }
+.cm-popup-title { font-weight: bold; font-size: 11pt; }
+.cm-popup-body { font-size: 9.5pt; }
+.cm-popup-hint { font-size: 8pt; color: rgba(255, 255, 255, 0.75); }
+
+/* ---------- top bar indicator ---------- */
+.cm-indicator { spacing: 6px; }
+.cm-icon { font-weight: bold; }
+.cm-icon-idle { color: rgba(255, 255, 255, 0.55); }
+.cm-count { font-weight: bold; }
+
+/* ---------- state colors ---------- */
+.cm-state-question { color: #ff6464; }
+.cm-state-working { color: #f0b429; }
+.cm-state-done { color: #3ccf7a; }
+.cm-state-idle { color: #9aa0a8; }
+
+/* ---------- menu rows ---------- */
+.cm-row { spacing: 10px; min-width: 460px; }
+.cm-dot { font-size: 14pt; }
+.cm-row-text { spacing: 2px; }
+.cm-row-project { font-weight: bold; }
+.cm-row-msg { font-size: 9pt; color: rgba(255, 255, 255, 0.65); }
+.cm-row-status { font-size: 9pt; }
+.cm-row-tag {
+  font-size: 8.5pt;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background-color: rgba(255, 255, 255, 0.12);
+}
