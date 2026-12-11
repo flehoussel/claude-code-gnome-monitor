@@ -1,8 +1,8 @@
-# ✳ Claude Monitor
+# ✳ Claude Code Monitor
 
 **All your Claude Code sessions in the GNOME top bar, with a popup as soon as Claude is done or waiting for your answer.**
 
-You start Claude on three projects at once, switch to something else… and lose track of which one has finished and which one is stuck on a question. Claude Monitor tells you, and takes you back to the right window in one click.
+You start Claude on three projects at once, switch to something else… and lose track of which one has finished and which one is stuck on a question. Claude Code Monitor tells you, and takes you back to the right window in one click.
 
 ```
  ✳ ● 1  ● 2  ● 1          ← top bar: 🔴 question · 🟡 working · 🟢 done
@@ -47,7 +47,7 @@ The script:
 
 - copies the hook to `~/.claude/hooks/claude_status_hook.py`;
 - adds the monitor's hooks to `~/.claude/settings.json`, after making a copy (`settings.json.bak.<date>`). The command finds the hook through `$HOME`, so the same entry also works in a dev container that mounts `~/.claude` (see [Dev containers](#dev-containers));
-- links `~/.local/share/gnome-shell/extensions/claude-monitor@local` to the repository folder and enables the extension.
+- links `~/.local/share/gnome-shell/extensions/claude-code-gnome-monitor@flehoussel.github.io` to the repository folder and enables the extension.
 
 It is safe to run again: it replaces its own hooks and leaves the others alone.
 
@@ -80,7 +80,7 @@ Claude Code ──hooks──▶ claude_status_hook.py ──writes──▶ $XD
 | `Stop`                             | done            | 🟢    |
 | `SessionEnd`                       | session removed |       |
 
-**The extension** (`gnome-extension/claude-monitor@local/`) watches that folder and updates the indicator and the popups. To go back to a session, it looks for the VS Code window whose title contains the project name (and opens it with `code` if there is none), or for the terminal window hosting Claude. With Terminator, it finds the exact window through `remotinator`.
+**The extension** (`gnome-extension/claude-code-gnome-monitor@flehoussel.github.io/`) watches that folder and updates the indicator and the popups. To go back to a session, it looks for the VS Code window whose title contains the project name (and opens it with `code` if there is none), or for the terminal window hosting Claude. With Terminator, it finds the exact window through `remotinator`.
 
 ## Dev containers
 
@@ -120,8 +120,8 @@ A complete minimal example is in [`examples/devcontainer`](examples/devcontainer
 The icon does not show up:
 
 ```bash
-gnome-extensions info claude-monitor@local
-journalctl --user -b | grep -i claude-monitor
+gnome-extensions info claude-code-gnome-monitor@flehoussel.github.io
+journalctl --user -b | grep -i claude-code-monitor
 ```
 
 A session does not show up: check that the hooks are installed (`grep claude_status_hook ~/.claude/settings.json`), then reload the VS Code window or restart Claude. Session states can be read in `$XDG_RUNTIME_DIR/claude-sessions/`.

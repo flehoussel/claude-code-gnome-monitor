@@ -1,4 +1,4 @@
-// Claude Monitor — Claude Code sessions in the top bar + popups.
+// Claude Code Monitor — Claude Code sessions in the top bar + popups.
 //
 // Data source: the JSON files written by claude_status_hook.py to
 // $XDG_RUNTIME_DIR/claude-sessions/<session_id>.json (watched with Gio.FileMonitor).
@@ -190,7 +190,7 @@ function spawn(argv) {
     try {
         Gio.Subprocess.new(argv, Gio.SubprocessFlags.STDOUT_SILENCE | Gio.SubprocessFlags.STDERR_SILENCE);
     } catch (e) {
-        console.warn(`[claude-monitor] ${argv[0]}: ${e.message}`);
+        console.warn(`[claude-code-monitor] ${argv[0]}: ${e.message}`);
     }
 }
 
@@ -258,7 +258,7 @@ async function focusTerminal(s) {
 
 function focusSession(s) {
     if (s.host === 'terminal')
-        focusTerminal(s).catch(e => console.warn(`[claude-monitor] focus: ${e.message}`));
+        focusTerminal(s).catch(e => console.warn(`[claude-code-monitor] focus: ${e.message}`));
     else
         focusVSCode(s);
 }
@@ -438,7 +438,7 @@ class SessionItem {
 
 class Indicator {
     constructor(uuid) {
-        this.button = new PanelMenu.Button(0.5, 'Claude Monitor', false);
+        this.button = new PanelMenu.Button(0.5, 'Claude Code Monitor', false);
         const box = new St.BoxLayout({style_class: 'panel-status-menu-box cm-indicator'});
         this.icon = new St.Label({text: '✳', style_class: 'cm-icon cm-icon-idle', y_align: Clutter.ActorAlign.CENTER});
         box.add_child(this.icon);

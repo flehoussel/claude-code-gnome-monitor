@@ -1,7 +1,7 @@
-// Minimal dev container with Claude Code, visible in Claude Monitor.
+// Minimal dev container with Claude Code, visible in Claude Code Monitor.
 // Open examples/devcontainer in VS Code, then "Dev Containers: Reopen in Container".
 {
-    "name": "Claude Monitor example",
+    "name": "Claude Code Monitor example",
     // Any image works as long as it has python3, which runs the hook.
     "image": "mcr.microsoft.com/devcontainers/python:3",
     "remoteUser": "vscode",

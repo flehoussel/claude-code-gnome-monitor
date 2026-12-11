@@ -1,7 +1,0 @@
-{
-  "uuid": "claude-monitor@local",
-  "name": "Claude Monitor",
-  "description": "Running Claude Code sessions in the top bar, green (task done) and red (Claude is waiting for an answer) popups, and a way back to the session's VS Code or terminal window.",
-  "shell-version": ["50"],
-  "version-name": "0.1"
-}

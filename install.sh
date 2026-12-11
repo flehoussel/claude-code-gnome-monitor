@@ -13,7 +13,9 @@ SRC="$(cd "$(dirname "$0")" && pwd)"
 SETTINGS="$HOME/.claude/settings.json"
 HOOK_NAME="claude_status_hook.py"
 HOOK_DEST="$HOME/.claude/hooks/$HOOK_NAME"
-EXT_UUID="claude-monitor@local"
+EXT_UUID="claude-code-gnome-monitor@flehoussel.github.io"
+# uuid used before the rename; removed if still installed
+OLD_EXT_UUID="claude-monitor@local"
 EXT_LINK="$HOME/.local/share/gnome-shell/extensions/$EXT_UUID"
 MODE="${1:-install}"
 
@@ -73,11 +75,11 @@ PY
 
 # GNOME extension: add to / remove from the list of enabled extensions
 # (gnome-extensions enable does not know an extension the shell has never loaded).
-set_extension_enabled() {
+set_extension_enabled() {  # on|off [uuid]
   command -v gsettings >/dev/null || return 0
   local current
   current="$(gsettings get org.gnome.shell enabled-extensions)"
-  python3 - "$1" "$EXT_UUID" "$current" <<'PY2' | xargs -0 -r gsettings set org.gnome.shell enabled-extensions
+  python3 - "$1" "${2:-$EXT_UUID}" "$current" <<'PY2' | xargs -0 -r gsettings set org.gnome.shell enabled-extensions
 import ast, sys
 action, uuid, current = sys.argv[1:]
 lst = ast.literal_eval(current.removeprefix("@as ")) or []
@@ -86,7 +88,14 @@ print(repr(lst), end="")
 PY2
 }
 
+remove_old_extension() {
+  local old_link="$HOME/.local/share/gnome-shell/extensions/$OLD_EXT_UUID"
+  set_extension_enabled off "$OLD_EXT_UUID"
+  if [ -L "$old_link" ]; then rm "$old_link"; fi
+}
+
 if [ "$MODE" = "--uninstall" ]; then
+  remove_old_extension
   rm -f "$HOOK_DEST"
   set_extension_enabled off
   [ -L "$EXT_LINK" ] && rm "$EXT_LINK"
@@ -98,6 +107,7 @@ mkdir -p "$(dirname "$HOOK_DEST")"
 install -m 755 "$SRC/$HOOK_NAME" "$HOOK_DEST"
 echo "✔ Hook copied: $HOOK_DEST"
 
+remove_old_extension
 mkdir -p "$(dirname "$EXT_LINK")"
 ln -sfn "$SRC/gnome-extension/$EXT_UUID" "$EXT_LINK"
 set_extension_enabled on
