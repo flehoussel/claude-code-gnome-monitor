@@ -5,6 +5,6 @@
   "shell-version": [
     "50"
   ],
-  "version-name": "0.1",
+  "version-name": "0.1.0",
   "url": "https://github.com/flehoussel/claude-code-gnome-monitor"
 }

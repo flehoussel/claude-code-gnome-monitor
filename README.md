@@ -73,6 +73,18 @@ The script:
 
 It is safe to run again: it replaces its own hooks and leaves the others alone.
 
+### Updating
+
+Once a day, the extension asks GitHub for the latest release (one anonymous request to `api.github.com`, nothing else is sent). When a newer version is out, an **Update available** line shows at the bottom of the menu; click it to read the release notes. To update:
+
+```bash
+cd claude-code-gnome-monitor
+git pull
+./install.sh
+```
+
+Then log out and back in if the extension changed. Nothing is ever updated automatically.
+
 ### Uninstalling
 
 ```bash

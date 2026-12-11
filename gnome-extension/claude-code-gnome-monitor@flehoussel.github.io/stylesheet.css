@@ -65,3 +65,6 @@
 .cm-quota-crit { background-color: #ff6464; }
 .cm-quota-value { font-size: 9pt; }
 .cm-quota-age { font-size: 8pt; color: rgba(255, 255, 255, 0.5); }
+
+/* ---------- update notice ---------- */
+.cm-update { color: #3ccf7a; font-weight: bold; }

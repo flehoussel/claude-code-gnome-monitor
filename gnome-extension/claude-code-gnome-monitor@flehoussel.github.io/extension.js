@@ -12,6 +12,7 @@ import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
 import St from 'gi://St';
 import Clutter from 'gi://Clutter';
+import Soup from 'gi://Soup?version=3.0';
 
 import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
@@ -185,6 +186,77 @@ class QuotaRow {
 }
 
 const QUOTA_BAR_WIDTH = 140;
+
+// ------------------------------------------------------------- updates
+
+const REPO_URL = 'https://github.com/flehoussel/claude-code-gnome-monitor';
+const LATEST_RELEASE_API = 'https://api.github.com/repos/flehoussel/claude-code-gnome-monitor/releases/latest';
+const FIRST_CHECK_SECONDS = 60;
+const CHECK_INTERVAL_SECONDS = 24 * 3600;
+
+// [major, minor, patch] from "v1.2.3" or "1.2", or null if it is not a version
+function parseVersion(text) {
+    const m = /^v?(\d+)(?:\.(\d+))?(?:\.(\d+))?$/.exec((text || '').trim());
+    return m ? [1, 2, 3].map(i => Number(m[i] || 0)) : null;
+}
+
+function isNewer(candidate, current) {
+    const a = parseVersion(candidate);
+    const b = parseVersion(current);
+    if (!a || !b)
+        return false;
+    for (let i = 0; i < 3; i++) {
+        if (a[i] !== b[i])
+            return a[i] > b[i];
+    }
+    return false;
+}
+
+// Asks GitHub for the latest release once a day and reports it when it is newer
+// than the installed version. It only notifies: updating stays a manual step.
+class UpdateChecker {
+    constructor(currentVersion, onUpdate) {
+        this._current = currentVersion;
+        this._onUpdate = onUpdate;
+        this._session = new Soup.Session({user_agent: 'claude-code-gnome-monitor', timeout: 20});
+        this._cancellable = new Gio.Cancellable();
+        this._sourceId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, FIRST_CHECK_SECONDS, () => {
+            this._check();
+            this._sourceId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, CHECK_INTERVAL_SECONDS, () => {
+                this._check();
+                return GLib.SOURCE_CONTINUE;
+            });
+            return GLib.SOURCE_REMOVE;
+        });
+    }
+
+    _check() {
+        const message = Soup.Message.new('GET', LATEST_RELEASE_API);
+        message.request_headers.append('Accept', 'application/vnd.github+json');
+        this._session.send_and_read_async(message, GLib.PRIORITY_LOW, this._cancellable, (session, result) => {
+            try {
+                const bytes = session.send_and_read_finish(result);
+                if (message.get_status() !== Soup.Status.OK)
+                    return;  // 404 until a release is published
+                const release = JSON.parse(decoder.decode(bytes.get_data()));
+                const url = String(release.html_url || '');
+                if (isNewer(release.tag_name, this._current) && url.startsWith(`${REPO_URL}/`))
+                    this._onUpdate(release.tag_name, url);
+            } catch (e) {
+                if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    console.warn(`[claude-code-monitor] update check: ${e.message}`);
+            }
+        });
+    }
+
+    destroy() {
+        if (this._sourceId)
+            GLib.source_remove(this._sourceId);
+        this._sourceId = 0;
+        this._cancellable.cancel();
+        this._session.abort();
+    }
+}
 
 function spawn(argv) {
     try {
@@ -488,6 +560,17 @@ class Indicator {
         this.button.menu.addMenuItem(this.quotaItem);
         this.usage = null;
 
+        this.updateItem = new PopupMenu.PopupMenuItem('', {style_class: 'cm-update'});
+        this.updateItem.visible = false;
+        this.updateItem.connect('activate', () => {
+            try {
+                Gio.AppInfo.launch_default_for_uri(this._updateUrl, null);
+            } catch (e) {
+                console.warn(`[claude-code-monitor] open ${this._updateUrl}: ${e.message}`);
+            }
+        });
+        this.button.menu.addMenuItem(this.updateItem);
+
         this._tickId = 0;
         this.button.menu.connect('open-state-changed', (_m, open) => {
             if (open && !this._tickId) {
@@ -502,6 +585,12 @@ class Indicator {
         });
 
         Main.panel.addToStatusArea(uuid, this.button);
+    }
+
+    setUpdate(tag, url) {
+        this._updateUrl = url;
+        this.updateItem.label.text = `⬆ Update available: ${tag}`;
+        this.updateItem.visible = true;
     }
 
     setUsage(usage) {
@@ -577,6 +666,8 @@ export default class ClaudeMonitorExtension extends Extension {
         this._primed = false;
         this._popups = new PopupManager();
         this._indicator = new Indicator(this.uuid, this.path);
+        this._updates = new UpdateChecker(this.metadata['version-name'] ?? '',
+            (tag, url) => this._indicator?.setUpdate(tag, url));
 
         this._monitor = Gio.File.new_for_path(this._dir).monitor_directory(Gio.FileMonitorFlags.NONE, null);
         this._monitorId = this._monitor.connect('changed', () => this._scheduleReload());
@@ -598,6 +689,8 @@ export default class ClaudeMonitorExtension extends Extension {
         this._monitor?.disconnect(this._monitorId);
         this._monitor?.cancel();
         this._monitor = null;
+        this._updates?.destroy();
+        this._updates = null;
         this._popups?.destroy();
         this._popups = null;
         this._indicator?.destroy();
