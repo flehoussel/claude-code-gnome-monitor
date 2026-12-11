@@ -1,4 +1,4 @@
-// Claude Code Monitor — Claude Code sessions in the top bar + popups.
+// Claude Code Monitor: Claude Code sessions in the top bar + popups.
 //
 // Data source: the JSON files written by claude_status_hook.py to
 // $XDG_RUNTIME_DIR/claude-sessions/<session_id>.json (watched with Gio.FileMonitor).
@@ -50,10 +50,10 @@ function truncate(text, n) {
     return text.length > n ? `${text.slice(0, n - 1)}…` : text;
 }
 
-// "project — conversation title", or just the project until Claude has given it a title
+// "project · conversation title", or just the project until Claude has given it a title
 function label(s) {
     const project = s.project || '?';
-    return s.name ? `${project} — ${s.name}` : project;
+    return s.name ? `${project} · ${s.name}` : project;
 }
 
 function processAlive(pid) {

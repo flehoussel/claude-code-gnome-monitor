@@ -72,15 +72,15 @@
     <g transform="translate(0 58)">
       <g font-size="15">
         <text x="22" y="38" fill="#ff6464" font-size="18">●</text>
-        <text x="46" y="36" fill="#ffffff" font-weight="700">api-backend — Fix auth flow</text>
+        <text x="46" y="36" fill="#ffffff" font-weight="700">api-backend · Fix auth flow</text>
         <text x="46" y="56" fill="#ff6464" font-size="12.5">Waiting for you · 12s</text>
 
         <text x="22" y="98" fill="#f0b429" font-size="18">●</text>
-        <text x="46" y="96" fill="#ffffff" font-weight="700">shop-front — Checkout tests</text>
+        <text x="46" y="96" fill="#ffffff" font-weight="700">shop-front · Checkout tests</text>
         <text x="46" y="116" fill="#f0b429" font-size="12.5">Working · 3min</text>
 
         <text x="22" y="158" fill="#3ccf7a" font-size="18">●</text>
-        <text x="46" y="156" fill="#ffffff" font-weight="700">docs-site — Update README</text>
+        <text x="46" y="156" fill="#ffffff" font-weight="700">docs-site · Update README</text>
         <text x="46" y="176" fill="#3ccf7a" font-size="12.5">Done · 1min</text>
       </g>
       <line x1="18" y1="194" x2="362" y2="194" stroke="#ffffff" stroke-opacity="0.1"/>
