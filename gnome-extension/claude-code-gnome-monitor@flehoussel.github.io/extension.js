@@ -285,9 +285,16 @@ class Popup {
         });
         const title = done ? '✔ Done' : '❓ Claude is waiting for your answer';
         this.actor.add_child(new St.Label({
-            text: `${title}  ·  ${label(session)}`,
+            text: title,
             style_class: 'cm-popup-title',
         }));
+        // own line, wrapped, so the conversation title is never cut off by the popup type
+        const sessionLabel = new St.Label({
+            text: truncate(label(session), 100),
+            style_class: 'cm-popup-session',
+        });
+        sessionLabel.clutter_text.line_wrap = true;
+        this.actor.add_child(sessionLabel);
         const body = new St.Label({
             text: truncate(session.message, 220),
             style_class: 'cm-popup-body',
@@ -437,19 +444,26 @@ class SessionItem {
 }
 
 class Indicator {
-    constructor(uuid) {
+    constructor(uuid, path) {
         this.button = new PanelMenu.Button(0.5, 'Claude Code Monitor', false);
         const box = new St.BoxLayout({style_class: 'panel-status-menu-box cm-indicator'});
-        this.icon = new St.Label({text: '✳', style_class: 'cm-icon cm-icon-idle', y_align: Clutter.ActorAlign.CENTER});
+        this.icon = new St.Icon({
+            gicon: Gio.icon_new_for_string(GLib.build_filenamev([path, 'icons', 'claude-monitor-symbolic.svg'])),
+            icon_size: 16,
+            style_class: 'cm-icon cm-icon-idle',
+            y_align: Clutter.ActorAlign.CENTER,
+        });
         box.add_child(this.icon);
+        // drawn dots rather than a "●" glyph, whose fallback font sits off the text baseline
         this.counts = {};
+        this.countLabels = {};
         for (const st of ['question', 'working', 'done']) {
-            this.counts[st] = new St.Label({
-                style_class: `cm-count cm-state-${st}`,
-                y_align: Clutter.ActorAlign.CENTER,
-                visible: false,
-            });
-            box.add_child(this.counts[st]);
+            const count = new St.BoxLayout({style_class: 'cm-count', y_align: Clutter.ActorAlign.CENTER, visible: false});
+            count.add_child(new St.Widget({style_class: `cm-count-dot cm-dot-bg-${st}`, y_align: Clutter.ActorAlign.CENTER}));
+            this.countLabels[st] = new St.Label({style_class: `cm-count-label cm-state-${st}`, y_align: Clutter.ActorAlign.CENTER});
+            count.add_child(this.countLabels[st]);
+            this.counts[st] = count;
+            box.add_child(count);
         }
         this.quota = new St.Label({style_class: 'cm-quota-panel', y_align: Clutter.ActorAlign.CENTER, visible: false});
         box.add_child(this.quota);
@@ -518,7 +532,7 @@ class Indicator {
         for (const st of ['question', 'working', 'done']) {
             const n = sessions.filter(s => stateOf(s) === st).length;
             total += n;
-            this.counts[st].text = `● ${n}`;
+            this.countLabels[st].text = String(n);
             this.counts[st].visible = n > 0;
         }
         this.icon.style_class = `cm-icon${total ? '' : ' cm-icon-idle'}`;
@@ -562,7 +576,7 @@ export default class ClaudeMonitorExtension extends Extension {
         this._seen = new Map();  // session_id -> ts of the last popup shown
         this._primed = false;
         this._popups = new PopupManager();
-        this._indicator = new Indicator(this.uuid);
+        this._indicator = new Indicator(this.uuid, this.path);
 
         this._monitor = Gio.File.new_for_path(this._dir).monitor_directory(Gio.FileMonitorFlags.NONE, null);
         this._monitorId = this._monitor.connect('changed', () => this._scheduleReload());

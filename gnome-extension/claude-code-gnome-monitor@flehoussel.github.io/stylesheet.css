@@ -10,6 +10,7 @@
 .cm-popup-question { background-color: rgba(214, 69, 69, 0.96); }
 .cm-popup:hover { box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4), inset 0 0 0 2px rgba(255, 255, 255, 0.35); }
 .cm-popup-title { font-weight: bold; font-size: 11pt; }
+.cm-popup-session { font-weight: bold; font-size: 10pt; color: rgba(255, 255, 255, 0.92); }
 .cm-popup-body { font-size: 9.5pt; }
 .cm-popup-hint { font-size: 8pt; color: rgba(255, 255, 255, 0.75); }
 
@@ -17,7 +18,12 @@
 .cm-indicator { spacing: 6px; }
 .cm-icon { font-weight: bold; }
 .cm-icon-idle { color: rgba(255, 255, 255, 0.55); }
-.cm-count { font-weight: bold; }
+.cm-count { spacing: 4px; }
+.cm-count-label { font-weight: bold; }
+.cm-count-dot { width: 10px; height: 10px; border-radius: 5px; }
+.cm-dot-bg-question { background-color: #ff6464; }
+.cm-dot-bg-working { background-color: #f0b429; }
+.cm-dot-bg-done { background-color: #3ccf7a; }
 
 /* ---------- state colors ---------- */
 .cm-state-question { color: #ff6464; }
@@ -40,7 +46,7 @@
 }
 
 /* ---------- quota ---------- */
-.cm-quota-panel { font-size: 9pt; }
+.cm-quota-panel { font-weight: normal; }
 .cm-quota-text-ok { color: rgba(255, 255, 255, 0.75); }
 .cm-quota-text-warn { color: #f0b429; }
 .cm-quota-text-crit { color: #ff6464; }
