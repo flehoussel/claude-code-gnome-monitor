@@ -9,6 +9,11 @@ You start Claude on three projects at once, switch to something else… and lose
   <sub>The top bar: sessions per state and your 5-hour usage</sub>
 </p>
 
+<p align="center">
+  <img src="docs/screenshots/menu.png" width="580" alt="Menu listing four Claude Code sessions with their state, and the 5-hour and 7-day usage limits"><br>
+  <sub>Its menu: every session, its state and your usage limits. Click one to go back to it.</sub>
+</p>
+
 <table align="center">
   <tr>
     <td align="center" valign="top">
