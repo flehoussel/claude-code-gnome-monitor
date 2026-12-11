@@ -1,5 +1,13 @@
 <p align="center"><img src="docs/banner.svg" alt="Claude Code Monitor: Claude Code sessions and usage limits in the GNOME top bar"></p>
 
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/flehoussel/claude-code-gnome-monitor" alt="License: MIT"></a>
+  <img src="https://img.shields.io/badge/GNOME%20Shell-50-4a86cf?logo=gnome&logoColor=white" alt="GNOME Shell 50">
+  <img src="https://img.shields.io/badge/python-3.9%2B-3776ab?logo=python&logoColor=white" alt="Python 3.9+">
+  <img src="https://img.shields.io/badge/for-Claude%20Code-d97757" alt="For Claude Code">
+  <a href="https://github.com/flehoussel/claude-code-gnome-monitor/commits/main"><img src="https://img.shields.io/github/last-commit/flehoussel/claude-code-gnome-monitor" alt="Last commit"></a>
+</p>
+
 **All your Claude Code sessions in the GNOME top bar, with a popup as soon as Claude is done or waiting for your answer.**
 
 You start Claude on three projects at once, switch to something else… and lose track of which one has finished and which one is stuck on a question. Claude Code Monitor tells you, and takes you back to the right window in one click.
