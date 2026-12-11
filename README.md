@@ -4,16 +4,19 @@
 
 You start Claude on three projects at once, switch to something else… and lose track of which one has finished and which one is stuck on a question. Claude Code Monitor tells you, and takes you back to the right window in one click.
 
-<table>
+<p align="center">
+  <img src="docs/screenshots/topbar.png" alt="Top bar indicator: one session waiting, two working, one done, 75% of the 5-hour limit used"><br>
+  <sub>The top bar: sessions per state and your 5-hour usage</sub>
+</p>
+
+<table align="center">
   <tr>
     <td align="center" valign="top">
-      <img src="docs/screenshots/menu.png" width="440" alt="Menu listing four Claude Code sessions with their state, and the 5-hour and 7-day usage limits"><br>
-      <sub>Every session, its state and your usage limits</sub>
+      <img src="docs/screenshots/popup-done.png" width="380" alt="Green popup: Claude is done"><br>
+      <sub>Claude is done</sub>
     </td>
     <td align="center" valign="top">
-      <img src="docs/screenshots/popup-done.png" width="340" alt="Green popup: Claude is done"><br>
-      <sub>Claude is done</sub><br><br>
-      <img src="docs/screenshots/popup-question.png" width="340" alt="Red popup: Claude is waiting for your answer"><br>
+      <img src="docs/screenshots/popup-question.png" width="380" alt="Red popup: Claude is waiting for your answer"><br>
       <sub>Claude is waiting for you, until you answer</sub>
     </td>
   </tr>
