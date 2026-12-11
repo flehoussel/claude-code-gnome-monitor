@@ -22,6 +22,28 @@ QUESTION_TYPES = {"permission_prompt", "elicitation_dialog", "agent_needs_input"
 IN_CONTAINER = Path("/.dockerenv").exists() or Path("/run/.containerenv").exists()
 
 
+def session_name(sid):
+    """Title Claude Code gives the conversation (e.g. "Fix login bug").
+
+    Read from <config>/sessions/<pid>.json, which Claude Code keeps up to date itself.
+    Undocumented internal format: returns None if it is missing or has changed.
+    """
+    folder = Path(os.environ.get("CLAUDE_CONFIG_DIR") or Path.home() / ".claude") / "sessions"
+    best = None
+    try:
+        for f in folder.glob("*.json"):
+            try:
+                d = json.loads(f.read_text())
+            except Exception:
+                continue
+            if d.get("sessionId") == sid and d.get("name"):
+                if best is None or d.get("updatedAt", 0) > best.get("updatedAt", 0):
+                    best = d
+    except Exception:
+        return None
+    return best["name"] if best else None
+
+
 def find_claude_pid():
     """Walk up the parent processes to find the session's 'claude' process.
 
@@ -154,6 +176,8 @@ def main():
     record = {
         "session_id": sid,
         "project": project,
+        # the title shows up a few seconds after the first message, so read it on every event
+        "name": session_name(sid) or prev.get("name"),
         "cwd": cwd,
         "state": state,
         "message": msg,

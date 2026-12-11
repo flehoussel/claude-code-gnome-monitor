@@ -50,6 +50,12 @@ function truncate(text, n) {
     return text.length > n ? `${text.slice(0, n - 1)}…` : text;
 }
 
+// "project — conversation title", or just the project until Claude has given it a title
+function label(s) {
+    const project = s.project || '?';
+    return s.name ? `${project} — ${s.name}` : project;
+}
+
 function processAlive(pid) {
     return GLib.file_test(`/proc/${pid}`, GLib.FileTest.EXISTS);
 }
@@ -94,6 +100,91 @@ function loadSessions(dir) {
         a.session_id.localeCompare(b.session_id));
     return out;
 }
+
+// ------------------------------------------------------------- quota
+
+// Usage limits cached by Claude Code in ~/.claude.json (cachedUsageUtilization).
+// Undocumented internal format: nothing is shown if it is missing or has changed.
+const USAGE_FILE = GLib.build_filenamev([GLib.get_home_dir(), '.claude.json']);
+
+function loadUsage() {
+    try {
+        const [, bytes] = GLib.file_get_contents(USAGE_FILE);
+        const cache = JSON.parse(decoder.decode(bytes)).cachedUsageUtilization;
+        const u = cache?.utilization;
+        if (!u)
+            return null;
+        const limit = (kind, legacy) => {
+            const l = (u.limits || []).find(x => x.kind === kind);
+            const pct = l?.percent ?? u[legacy]?.utilization;
+            const resets = l?.resets_at ?? u[legacy]?.resets_at;
+            if (pct === undefined || pct === null)
+                return null;
+            const resetsAt = resets ? Date.parse(resets) / 1000 : null;
+            return {pct, resetsAt};
+        };
+        return {
+            fetchedAt: (cache.fetchedAtMs || 0) / 1000,
+            session: limit('session', 'five_hour'),
+            week: limit('weekly_all', 'seven_day'),
+        };
+    } catch {
+        return null;
+    }
+}
+
+function fileMtime(path) {
+    try {
+        return Gio.File.new_for_path(path)
+            .query_info('time::modified', Gio.FileQueryInfoFlags.NONE, null)
+            .get_modification_date_time().to_unix();
+    } catch {
+        return 0;
+    }
+}
+
+// current percentage: 0 if the reset time has passed since the measurement
+function currentPct(l, now) {
+    return l.resetsAt && now >= l.resetsAt ? 0 : l.pct;
+}
+
+function quotaLevel(pct) {
+    return pct >= 90 ? 'crit' : pct >= 70 ? 'warn' : 'ok';
+}
+
+function fmtReset(ts, now) {
+    if (!ts)
+        return '';
+    const d = GLib.DateTime.new_from_unix_local(Math.floor(ts));
+    return ts - now < 20 * 3600 ? d.format('%H:%M') : d.format('%a %H:%M');
+}
+
+class QuotaRow {
+    constructor(title) {
+        this.box = new St.BoxLayout({style_class: 'cm-quota-row', x_expand: true});
+        this.title = new St.Label({text: title, style_class: 'cm-quota-title', y_align: Clutter.ActorAlign.CENTER});
+        this.track = new St.Widget({style_class: 'cm-quota-track', y_align: Clutter.ActorAlign.CENTER});
+        this.fill = new St.Widget({style_class: 'cm-quota-fill'});
+        this.track.add_child(this.fill);
+        this.value = new St.Label({style_class: 'cm-quota-value', y_align: Clutter.ActorAlign.CENTER});
+        this.box.add_child(this.title);
+        this.box.add_child(this.track);
+        this.box.add_child(this.value);
+    }
+
+    update(l, now) {
+        this.box.visible = !!l;
+        if (!l)
+            return;
+        const pct = currentPct(l, now);
+        this.fill.style_class = `cm-quota-fill cm-quota-${quotaLevel(pct)}`;
+        this.fill.width = Math.round(QUOTA_BAR_WIDTH * Math.min(pct, 100) / 100);
+        const reset = fmtReset(l.resetsAt, now);
+        this.value.text = `${pct}%${reset ? `  ·  resets ${reset}` : ''}`;
+    }
+}
+
+const QUOTA_BAR_WIDTH = 140;
 
 function spawn(argv) {
     try {
@@ -194,7 +285,7 @@ class Popup {
         });
         const title = done ? '✔ Done' : '❓ Claude is waiting for your answer';
         this.actor.add_child(new St.Label({
-            text: `${title}  ·  ${session.project || '?'}`,
+            text: `${title}  ·  ${label(session)}`,
             style_class: 'cm-popup-title',
         }));
         const body = new St.Label({
@@ -334,7 +425,7 @@ class SessionItem {
         const cls = `cm-state-${st}`;
         this.dot.style_class = `cm-dot ${cls}`;
         this.status.style_class = `cm-row-status ${cls}`;
-        this.project.text = s.project || '?';
+        this.project.text = truncate(label(s), 60);
         this.message.text = truncate(s.message, 70);
         this.status.text = `${STATE_LABELS[st]} · ${fmtElapsed(now - (s.since || now))}`;
         this.tag.text = s.host === 'terminal' ? 'Terminal' : 'VS Code';
@@ -360,12 +451,28 @@ class Indicator {
             });
             box.add_child(this.counts[st]);
         }
+        this.quota = new St.Label({style_class: 'cm-quota-panel', y_align: Clutter.ActorAlign.CENTER, visible: false});
+        box.add_child(this.quota);
         this.button.add_child(box);
 
         this.empty = new PopupMenu.PopupMenuItem('No active session', {reactive: false});
         this.button.menu.addMenuItem(this.empty);
         this.items = new Map();  // session_id -> SessionItem
         this.sessions = [];
+
+        // sessions are moved to the top of the menu, so the quota stays at the bottom
+        this.quotaSep = new PopupMenu.PopupSeparatorMenuItem();
+        this.button.menu.addMenuItem(this.quotaSep);
+        this.quotaItem = new PopupMenu.PopupBaseMenuItem({reactive: false});
+        const qbox = new St.BoxLayout({style_class: 'cm-quota', orientation: Clutter.Orientation.VERTICAL, x_expand: true});
+        this.quotaRows = {session: new QuotaRow('5 hours'), week: new QuotaRow('7 days')};
+        qbox.add_child(this.quotaRows.session.box);
+        qbox.add_child(this.quotaRows.week.box);
+        this.quotaAge = new St.Label({style_class: 'cm-quota-age'});
+        qbox.add_child(this.quotaAge);
+        this.quotaItem.add_child(qbox);
+        this.button.menu.addMenuItem(this.quotaItem);
+        this.usage = null;
 
         this._tickId = 0;
         this.button.menu.connect('open-state-changed', (_m, open) => {
@@ -383,9 +490,29 @@ class Indicator {
         Main.panel.addToStatusArea(uuid, this.button);
     }
 
+    setUsage(usage) {
+        this.usage = usage;
+    }
+
+    _updateQuota(now) {
+        const u = this.usage;
+        const has = !!(u && (u.session || u.week));
+        this.quotaSep.visible = this.quotaItem.visible = this.quota.visible = has;
+        if (!has)
+            return;
+        this.quotaRows.session.update(u.session, now);
+        this.quotaRows.week.update(u.week, now);
+        this.quotaAge.text = u.fetchedAt ? `Measured by Claude Code ${fmtElapsed(now - u.fetchedAt)} ago` : '';
+        const main = u.session || u.week;
+        const pct = currentPct(main, now);
+        this.quota.text = `${pct}%`;
+        this.quota.style_class = `cm-quota-panel cm-quota-text-${quotaLevel(pct)}`;
+    }
+
     update(sessions) {
         this.sessions = sessions;
         const now = Date.now() / 1000;
+        this._updateQuota(now);
 
         let total = 0;
         for (const st of ['question', 'working', 'done']) {
@@ -431,6 +558,7 @@ export default class ClaudeMonitorExtension extends Extension {
         this._dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'claude-sessions']);
         GLib.mkdir_with_parents(this._dir, 0o700);
 
+        this._usageMtime = -1;
         this._seen = new Map();  // session_id -> ts of the last popup shown
         this._primed = false;
         this._popups = new PopupManager();
@@ -474,6 +602,12 @@ export default class ClaudeMonitorExtension extends Extension {
     }
 
     _reload() {
+        const mtime = fileMtime(USAGE_FILE);
+        if (mtime !== this._usageMtime) {
+            this._usageMtime = mtime;
+            this._indicator.setUsage(loadUsage());
+        }
+
         const sessions = loadSessions(this._dir);
         const byId = new Map(sessions.map(s => [s.session_id, s]));
 

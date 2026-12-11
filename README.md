@@ -15,7 +15,8 @@ You start Claude on three projects at once, switch to something else… and lose
 
 ## Features
 
-- **Top bar indicator**: the ✳ icon and one counter per state. The menu lists every session with its project, its state and how long it has been in it.
+- **Top bar indicator**: the ✳ icon and one counter per state. The menu lists every session with its project, the conversation title Claude gave it, its state and how long it has been in it.
+- **Usage limits**: the 5-hour usage in the top bar, and both the 5-hour and 7-day limits with their reset times at the bottom of the menu. They come from the cache Claude Code keeps in `~/.claude.json`, so they are only as fresh as Claude Code's last check, which the menu shows.
 - **Green popup** when Claude has finished a task. It goes away on its own after a few seconds.
 - **Red popup** when Claude is waiting for an answer (a question or a permission request). It stays until you answer.
 - **One click back to the session**, from the menu or a popup: the project's VS Code window, or the exact terminal Claude runs in. Right-click a popup to close it.

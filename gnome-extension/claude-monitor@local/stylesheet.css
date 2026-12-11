@@ -38,3 +38,24 @@
   border-radius: 6px;
   background-color: rgba(255, 255, 255, 0.12);
 }
+
+/* ---------- quota ---------- */
+.cm-quota-panel { font-size: 9pt; }
+.cm-quota-text-ok { color: rgba(255, 255, 255, 0.75); }
+.cm-quota-text-warn { color: #f0b429; }
+.cm-quota-text-crit { color: #ff6464; }
+.cm-quota { spacing: 6px; }
+.cm-quota-row { spacing: 10px; }
+.cm-quota-title { font-size: 9pt; min-width: 60px; }
+.cm-quota-track {
+  width: 140px;
+  height: 8px;
+  border-radius: 4px;
+  background-color: rgba(255, 255, 255, 0.15);
+}
+.cm-quota-fill { height: 8px; border-radius: 4px; }
+.cm-quota-ok { background-color: #3ccf7a; }
+.cm-quota-warn { background-color: #f0b429; }
+.cm-quota-crit { background-color: #ff6464; }
+.cm-quota-value { font-size: 9pt; }
+.cm-quota-age { font-size: 8pt; color: rgba(255, 255, 255, 0.5); }
