@@ -1,4 +1,4 @@
-<p align="center"><img src="docs/banner.svg" alt="Claude Code Monitor: Claude Code sessions and usage limits in the GNOME top bar"></p>
+<p align="center"><img src="docs/banner.svg" alt="Claude Code Monitor: Claude Code sessions in the GNOME top bar"></p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/flehoussel/claude-code-gnome-monitor" alt="License: MIT"></a>
@@ -13,13 +13,13 @@
 You start Claude on three projects at once, switch to something else… and lose track of which one has finished and which one is stuck on a question. Claude Code Monitor tells you, and takes you back to the right window in one click.
 
 <p align="center">
-  <img src="docs/screenshots/topbar.png" alt="Top bar indicator: one session waiting, two working, one done, 75% of the 5-hour limit used"><br>
-  <sub>The top bar: sessions per state and your 5-hour usage</sub>
+  <img src="docs/screenshots/topbar.png" alt="Top bar indicator: one session waiting, two working, one done"><br>
+  <sub>The top bar: how many sessions wait for you, work, or are done</sub>
 </p>
 
 <p align="center">
-  <img src="docs/screenshots/menu.png" width="580" alt="Menu listing four Claude Code sessions with their state, and the 5-hour and 7-day usage limits"><br>
-  <sub>Its menu: every session, its state and your usage limits. Click one to go back to it.</sub>
+  <img src="docs/screenshots/menu.png" width="580" alt="Menu listing four Claude Code sessions with their state"><br>
+  <sub>Its menu: every session and its state. Click one to go back to it.</sub>
 </p>
 
 <table align="center">
@@ -38,7 +38,6 @@ You start Claude on three projects at once, switch to something else… and lose
 ## Features
 
 - **Top bar indicator**: the ✳ icon and one counter per state. The menu lists every session with its project, the conversation title Claude gave it, its state and how long it has been in it.
-- **Usage limits**: the 5-hour usage in the top bar, and both the 5-hour and 7-day limits with their reset times at the bottom of the menu. They come from the cache Claude Code keeps in `~/.claude.json`, so they are only as fresh as Claude Code's last check, which the menu shows.
 - **Green popup** when Claude has finished a task. It goes away on its own after a few seconds.
 - **Red popup** when Claude is waiting for an answer (a question or a permission request). It stays until you answer.
 - **One click back to the session**, from the menu or a popup: the project's VS Code window, or the exact terminal Claude runs in. Right-click a popup to close it.
