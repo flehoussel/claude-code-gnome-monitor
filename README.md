@@ -33,8 +33,8 @@ It works with Claude Code in the VS Code extension, in VS Code's integrated term
 ## Installation
 
 ```bash
-git clone <repository-url> claude-monitor
-cd claude-monitor
+git clone https://github.com/flehoussel/claude-code-gnome-monitor.git
+cd claude-code-gnome-monitor
 ./install.sh
 ```
 
@@ -136,3 +136,7 @@ hook '{"hook_event_name":"SessionEnd","session_id":"test"}'
 ```
 
 A green "Done!" popup appears and a `test` session shows in the menu, then the session is removed after 10 seconds. If the end step was skipped, remove it with `rm $XDG_RUNTIME_DIR/claude-sessions/test.json`; otherwise it stays for 12 hours, since no Claude process is attached to it.
+
+## License
+
+[MIT](LICENSE)
