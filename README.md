@@ -1,17 +1,23 @@
-# ✳ Claude Code Monitor
+<p align="center"><img src="docs/banner.svg" alt="Claude Code Monitor: Claude Code sessions and usage limits in the GNOME top bar"></p>
 
 **All your Claude Code sessions in the GNOME top bar, with a popup as soon as Claude is done or waiting for your answer.**
 
 You start Claude on three projects at once, switch to something else… and lose track of which one has finished and which one is stuck on a question. Claude Code Monitor tells you, and takes you back to the right window in one click.
 
-```
- ✳ ● 1  ● 2  ● 1          ← top bar: 🔴 question · 🟡 working · 🟢 done
-┌──────────────────────────────────────────┐
-│ ● api-backend     Waiting for you        │
-│ ● claude-monitor  Working · 3min         │
-│ ● website         Done                   │
-└──────────────────────────────────────────┘
-```
+<table>
+  <tr>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/menu.png" width="440" alt="Menu listing four Claude Code sessions with their state, and the 5-hour and 7-day usage limits"><br>
+      <sub>Every session, its state and your usage limits</sub>
+    </td>
+    <td align="center" valign="top">
+      <img src="docs/screenshots/popup-done.png" width="340" alt="Green popup: Claude is done"><br>
+      <sub>Claude is done</sub><br><br>
+      <img src="docs/screenshots/popup-question.png" width="340" alt="Red popup: Claude is waiting for your answer"><br>
+      <sub>Claude is waiting for you, until you answer</sub>
+    </td>
+  </tr>
+</table>
 
 ## Features
 
