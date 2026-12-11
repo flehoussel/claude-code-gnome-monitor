@@ -110,8 +110,9 @@ Claude Code running in a VS Code dev container shows up too, provided the contai
 
 ```jsonc
 "mounts": [
-    // the hook and its settings.json entry
-    "source=${localEnv:HOME}/.claude,target=/home/<container-user>/.claude,type=bind",
+    // Claude Code settings and login, including the hook and its settings.json entry
+    "source=${localEnv:HOME}/.claude,target=/home/<remoteUser>/.claude,type=bind",
+    "source=${localEnv:HOME}/.claude.json,target=/home/<remoteUser>/.claude.json,type=bind",
     // the folder the GNOME extension watches
     "source=${localEnv:XDG_RUNTIME_DIR}/claude-sessions,target=/tmp/claude-sessions,type=bind"
 ],
@@ -119,6 +120,12 @@ Claude Code running in a VS Code dev container shows up too, provided the contai
 "containerEnv": {
     "CLAUDE_SESSIONS_DIR": "/tmp/claude-sessions"
 }
+```
+
+**Replace `<remoteUser>` with the container's user**, the `remoteUser` of your `devcontainer.json` (`vscode` in most Microsoft images, but often something else in project images). The target must be that user's home: Claude Code reads `~/.claude` there. If it points anywhere else, Claude Code in the container runs with its own empty settings, never calls the hook, and the session does not show up. To check, run this in the container's terminal; it should list `claude_status_hook.py`:
+
+```bash
+ls ~/.claude/hooks/
 ```
 
 Do not mount the folder under the host's `XDG_RUNTIME_DIR` path inside the container: Docker would create that parent as root, and VS Code could no longer write its own sockets there.
