@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<schemalist>
+  <schema id="org.gnome.shell.extensions.claude-code-gnome-monitor"
+          path="/org/gnome/shell/extensions/claude-code-gnome-monitor/">
+    <key name="show-done-popups" type="b">
+      <default>true</default>
+      <summary>Show a green popup when Claude has finished</summary>
+    </key>
+    <key name="done-popup-seconds" type="i">
+      <range min="2" max="120"/>
+      <default>8</default>
+      <summary>How long a green popup stays on screen, in seconds</summary>
+    </key>
+    <key name="show-question-popups" type="b">
+      <default>true</default>
+      <summary>Show a red popup when Claude is waiting for an answer</summary>
+    </key>
+    <key name="popup-position" type="s">
+      <choices>
+        <choice value="top-right"/>
+        <choice value="bottom-right"/>
+        <choice value="top-left"/>
+        <choice value="bottom-left"/>
+      </choices>
+      <default>'top-right'</default>
+      <summary>Screen corner where popups are stacked</summary>
+    </key>
+    <key name="hide-done-after-minutes" type="i">
+      <range min="0" max="1440"/>
+      <default>0</default>
+      <summary>Hide sessions done for more than this many minutes (0: never)</summary>
+    </key>
+    <key name="check-updates" type="b">
+      <default>true</default>
+      <summary>Check GitHub once a day for a new release</summary>
+    </key>
+  </schema>
+</schemalist>

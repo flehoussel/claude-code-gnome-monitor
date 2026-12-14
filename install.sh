@@ -108,6 +108,9 @@ install -m 755 "$SRC/$HOOK_NAME" "$HOOK_DEST"
 echo "✔ Hook copied: $HOOK_DEST"
 
 remove_old_extension
+# the settings schema is compiled next to the sources (the extension is a symlink to them)
+command -v glib-compile-schemas >/dev/null || { echo "glib-compile-schemas is required (libglib2.0-bin)" >&2; exit 1; }
+glib-compile-schemas "$SRC/gnome-extension/$EXT_UUID/schemas"
 mkdir -p "$(dirname "$EXT_LINK")"
 ln -sfn "$SRC/gnome-extension/$EXT_UUID" "$EXT_LINK"
 set_extension_enabled on

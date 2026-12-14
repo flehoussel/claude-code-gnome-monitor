@@ -40,8 +40,10 @@ You start Claude on three projects at once, switch to something else… and lose
 - **Top bar indicator**: the ✳ icon and one counter per state. The menu lists every session with its project, the conversation title Claude gave it, its state and how long it has been in it.
 - **Green popup** when Claude has finished a task. It goes away on its own after a few seconds.
 - **Red popup** when Claude is waiting for an answer (a question or a permission request). It stays until you answer.
+- **Stacked popups**: red ones always come first, then green ones from the newest. At most five are on screen at once.
 - **One click back to the session**, from the menu or a popup: the project's VS Code window, or the exact terminal Claude runs in. Right-click a popup to close it.
 - **Automatic cleanup**: a session disappears when it ends, when its Claude process dies (window closed), or after 12 hours without activity.
+- **Settings**: the ⚙ button at the bottom of the menu opens them (see [Settings](#settings)).
 
 It works with Claude Code in the VS Code extension, in VS Code's integrated terminal, and in a terminal: Ptyxis, GNOME Terminal, Ghostty, Terminator, Console (kgx), Konsole, Tilix, kitty, Alacritty, WezTerm, xterm.
 
@@ -68,13 +70,27 @@ The script:
 
 - copies the hook to `~/.claude/hooks/claude_status_hook.py`;
 - adds the monitor's hooks to `~/.claude/settings.json`, after making a copy (`settings.json.bak.<date>`). The command finds the hook through `$HOME`, so the same entry also works in a dev container that mounts `~/.claude` (see [Dev containers](#dev-containers));
+- compiles the extension's settings schema (`glib-compile-schemas`);
 - links `~/.local/share/gnome-shell/extensions/claude-code-gnome-monitor@flehoussel.github.io` to the repository folder and enables the extension.
 
 It is safe to run again: it replaces its own hooks and leaves the others alone.
 
+### Settings
+
+Click ⚙ at the bottom of the menu, or run `gnome-extensions prefs claude-code-gnome-monitor@flehoussel.github.io`. Changes apply at once.
+
+| Setting | Default |
+| --- | --- |
+| Green popup, on or off | on |
+| How long the green popup stays (it also stays while the pointer is over it) | 8 s |
+| Red popup, on or off | on |
+| Popup position: any corner of the screen | top right |
+| Hide sessions done for more than X minutes, from the menu and the counter (0: never; a new prompt brings them back) | 0 |
+| Check for new releases once a day | on |
+
 ### Updating
 
-Once a day, the extension asks GitHub for the latest release (one anonymous request to `api.github.com`, nothing else is sent). When a newer version is out, an **Update available** line shows at the bottom of the menu; click it to read the release notes. To update:
+Once a day, the extension asks GitHub for the latest release (one anonymous request to the `github.com` releases page, nothing else is sent). The ↻ button at the bottom of the menu checks right away. When a newer version is out, an **Update available** line shows at the bottom of the menu; click it to read the release notes. To update:
 
 ```bash
 cd claude-code-gnome-monitor
@@ -114,6 +130,7 @@ Claude Code ──hooks──▶ claude_status_hook.py ──writes──▶ $XD
 | `SessionEnd`                       | session removed |       |
 
 **The extension** (`gnome-extension/claude-code-gnome-monitor@flehoussel.github.io/`) watches that folder and updates the indicator and the popups. To go back to a session, it looks for the VS Code window whose title contains the project name (and opens it with `code` if there is none), or for the terminal window hosting Claude. With Terminator, it finds the exact window through `remotinator`.
+Its settings live in a GSettings schema (`schemas/`) and are edited by `prefs.js`, the window the ⚙ button opens.
 
 ## Dev containers
 
@@ -153,6 +170,7 @@ A complete minimal example is in [`examples/devcontainer`](examples/devcontainer
 ## Development
 
 - After changing **`claude_status_hook.py`**, run `./install.sh` again to copy it to `~/.claude/hooks/`.
+- After changing **the settings schema** (`schemas/*.gschema.xml`), run `./install.sh` again to compile it.
 - **The extension** is linked from the repository, but a change needs a log out and log back in: under Wayland, GNOME Shell cannot reload an extension in place.
 
 ### Troubleshooting

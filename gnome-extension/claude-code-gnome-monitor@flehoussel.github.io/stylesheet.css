@@ -49,6 +49,14 @@
 .cm-footer-name { font-size: 8pt; color: rgba(255, 255, 255, 0.4); }
 .cm-footer-name.cm-update { font-size: 9pt; color: #3ccf7a; font-weight: bold; }
 .cm-version { font-size: 8pt; color: rgba(255, 255, 255, 0.4); }
+.cm-footer { spacing: 4px; }
+.cm-footer-name { padding: 2px 6px 2px 0; border-radius: 6px; }
+.cm-footer-name.cm-update:hover { color: #6be09d; }
+.cm-footer-hint { color: rgba(255, 255, 255, 0.75); }
+.cm-version { margin-right: 4px; }
+.cm-footer-button { padding: 3px; border-radius: 6px; color: rgba(255, 255, 255, 0.55); }
+.cm-footer-button:hover, .cm-footer-button:focus { background-color: rgba(255, 255, 255, 0.12); color: #fff; }
+.cm-footer-button:active { background-color: rgba(255, 255, 255, 0.2); }
 
 /* ---------- footer: tighter than a regular menu row ---------- */
 .popup-menu-item.cm-footer-sep { padding-top: 2px; padding-bottom: 2px; }

@@ -6,7 +6,9 @@
 // - Indicator: 🔴 question / 🟡 working / 🟢 done counters; the menu lists the
 //   sessions, a click brings back the session's VS Code or terminal window.
 // - Popups: green (done, goes away by itself), red (question, stays until it is
-//   answered). Left click = go to the session, right click = close.
+//   answered). Left click = go to the session, right click = close. Red ones are
+//   stacked first, then green ones from the newest; at most MAX_POPUPS are shown.
+// - Settings (prefs.js, GSettings schema): popups, their position, update check…
 
 import GLib from 'gi://GLib';
 import Gio from 'gi://Gio';
@@ -20,8 +22,10 @@ import * as PanelMenu from 'resource:///org/gnome/shell/ui/panelMenu.js';
 import * as PopupMenu from 'resource:///org/gnome/shell/ui/popupMenu.js';
 
 const STALE_SECONDS = 12 * 3600;
-const DONE_SECONDS = 8;
 const POPUP_WIDTH = 380;
+const POPUP_MARGIN = 12;
+const POPUP_GAP = 10;
+const MAX_POPUPS = 5;
 const ORDER = ['question', 'working', 'done', 'idle'];
 const STATE_LABELS = {
     question: 'Waiting for you',
@@ -105,7 +109,11 @@ function loadSessions(dir) {
 // ------------------------------------------------------------- updates
 
 const REPO_URL = 'https://github.com/flehoussel/claude-code-gnome-monitor';
-const LATEST_RELEASE_API = 'https://api.github.com/repos/flehoussel/claude-code-gnome-monitor/releases/latest';
+// redirects to .../releases/tag/<tag>, or to .../releases while none is published;
+// unlike api.github.com, it is not limited to 60 anonymous requests an hour per IP
+// (often used up behind a shared office address)
+const LATEST_RELEASE_URL = `${REPO_URL}/releases/latest`;
+const RELEASE_TAG_PREFIX = `${REPO_URL}/releases/tag/`;
 const FIRST_CHECK_SECONDS = 60;
 const CHECK_INTERVAL_SECONDS = 24 * 3600;
 
@@ -127,39 +135,60 @@ function isNewer(candidate, current) {
     return false;
 }
 
-// Asks GitHub for the latest release once a day and reports it when it is newer
-// than the installed version. It only notifies: updating stays a manual step.
+// Asks GitHub for the latest release once a day (unless disabled in the settings)
+// or on demand. It only notifies: updating stays a manual step.
+// onResult(result, tag, url), result being 'update', 'latest' or 'error';
+// scheduled checks only report 'update'.
 class UpdateChecker {
-    constructor(currentVersion, onUpdate) {
+    constructor(currentVersion, settings, onResult) {
         this._current = currentVersion;
-        this._onUpdate = onUpdate;
+        this._settings = settings;
+        this._onResult = onResult;
         this._session = new Soup.Session({user_agent: 'claude-code-gnome-monitor', timeout: 20});
         this._cancellable = new Gio.Cancellable();
         this._sourceId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, FIRST_CHECK_SECONDS, () => {
-            this._check();
+            this._scheduledCheck();
             this._sourceId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, CHECK_INTERVAL_SECONDS, () => {
-                this._check();
+                this._scheduledCheck();
                 return GLib.SOURCE_CONTINUE;
             });
             return GLib.SOURCE_REMOVE;
         });
     }
 
-    _check() {
-        const message = Soup.Message.new('GET', LATEST_RELEASE_API);
-        message.request_headers.append('Accept', 'application/vnd.github+json');
+    _scheduledCheck() {
+        if (this._settings.get_boolean('check-updates'))
+            this._check(false);
+    }
+
+    checkNow() {
+        this._check(true);
+    }
+
+    _check(manual) {
+        const report = (result, tag = '', url = '') => {
+            if (manual || result === 'update')
+                this._onResult(result, tag, url);
+        };
+        // HEAD without following the redirect: the tag is read from its target
+        const message = Soup.Message.new('HEAD', LATEST_RELEASE_URL);
+        message.set_flags(Soup.MessageFlags.NO_REDIRECT);
         this._session.send_and_read_async(message, GLib.PRIORITY_LOW, this._cancellable, (session, result) => {
             try {
-                const bytes = session.send_and_read_finish(result);
-                if (message.get_status() !== Soup.Status.OK)
-                    return;  // 404 until a release is published
-                const release = JSON.parse(decoder.decode(bytes.get_data()));
-                const url = String(release.html_url || '');
-                if (isNewer(release.tag_name, this._current) && url.startsWith(`${REPO_URL}/`))
-                    this._onUpdate(release.tag_name, url);
+                session.send_and_read_finish(result);
+                const status = message.get_status();
+                if (status < 300 || status >= 400)
+                    throw new Error(`HTTP ${status}`);
+                const url = message.get_response_headers().get_one('Location') ?? '';
+                if (!url.startsWith(RELEASE_TAG_PREFIX))
+                    return report('latest');  // no release published yet
+                const tag = decodeURIComponent(url.slice(RELEASE_TAG_PREFIX.length));
+                report(isNewer(tag, this._current) ? 'update' : 'latest', tag, url);
             } catch (e) {
-                if (!e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
-                    console.warn(`[claude-code-monitor] update check: ${e.message}`);
+                if (e.matches?.(Gio.IOErrorEnum, Gio.IOErrorEnum.CANCELLED))
+                    return;
+                console.warn(`[claude-code-monitor] update check: ${e.message}`);
+                report('error');
             }
         });
     }
@@ -253,8 +282,9 @@ function focusSession(s) {
 // ---------------------------------------------------------------- popups
 
 class Popup {
-    constructor(manager, session) {
+    constructor(manager, session, doneSeconds, order) {
         this._manager = manager;
+        this.order = order;
         this.session = session;
         this.sid = session.session_id;
         this.kind = session.notify.kind;
@@ -305,7 +335,7 @@ class Popup {
         this.actor.ease({opacity: 255, duration: 200, mode: Clutter.AnimationMode.EASE_OUT_QUAD});
 
         if (done) {
-            this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, DONE_SECONDS, () => {
+            this._timeoutId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, doneSeconds, () => {
                 this._timeoutId = 0;
                 // keep the popup while the pointer is over it
                 if (this.actor.hover)
@@ -340,18 +370,26 @@ class Popup {
 }
 
 class PopupManager {
-    constructor() {
+    constructor(settings) {
+        this._settings = settings;
         this._popups = [];
+        this._order = 0;
     }
 
     show(session) {
         this.closeSession(session.session_id);
-        this._popups.push(new Popup(this, session));
+        const seconds = this._settings.get_int('done-popup-seconds');
+        this._popups.push(new Popup(this, session, seconds, ++this._order));
         this.restack();
     }
 
     closeSession(sid) {
         for (const p of this._popups.filter(x => x.sid === sid))
+            p.close();
+    }
+
+    closeKind(kind) {
+        for (const p of this._popups.filter(x => x.kind === kind))
             p.close();
     }
 
@@ -369,20 +407,53 @@ class PopupManager {
         this.restack();
     }
 
+    // red popups first, then green ones, the newest first in each group;
+    // the first one sits in the corner, the others move away from it
     restack() {
+        if (this._restacking)
+            return;
         const monitor = Main.layoutManager.primaryMonitor;
         if (!monitor)
             return;
-        let y = monitor.y + Main.panel.height + 12;
-        for (const p of this._popups) {
-            p.actor.set_position(monitor.x + monitor.width - POPUP_WIDTH - 16, y);
-            y += p.actor.height + 10;
+        const sorted = [...this._popups].sort((a, b) =>
+            (a.kind === 'question' ? 0 : 1) - (b.kind === 'question' ? 0 : 1) || b.order - a.order);
+
+        // too many: the oldest green ones are closed, extra red ones wait hidden
+        const extra = sorted.slice(MAX_POPUPS);
+        if (extra.some(p => p.kind === 'done')) {
+            this._restacking = true;
+            for (const p of extra.filter(x => x.kind === 'done'))
+                p.close();
+            this._restacking = false;
+            this.restack();
+            return;
         }
+
+        const area = Main.layoutManager.getWorkAreaForMonitor(Main.layoutManager.primaryIndex);
+        const position = this._settings.get_string('popup-position');
+        const bottom = position.startsWith('bottom');
+        const x = position.endsWith('left') ? area.x + 16 : area.x + area.width - POPUP_WIDTH - 16;
+        let y = bottom ? area.y + area.height - POPUP_MARGIN : area.y + POPUP_MARGIN;
+        sorted.forEach((p, i) => {
+            p.actor.visible = i < MAX_POPUPS;
+            if (!p.actor.visible)
+                return;
+            if (bottom) {
+                y -= p.actor.height;
+                p.actor.set_position(x, y);
+                y -= POPUP_GAP;
+            } else {
+                p.actor.set_position(x, y);
+                y += p.actor.height + POPUP_GAP;
+            }
+        });
     }
 
     destroy() {
+        this._restacking = true;
         for (const p of [...this._popups])
             p.close();
+        this._popups = [];
     }
 }
 
@@ -431,7 +502,7 @@ class SessionItem {
 }
 
 class Indicator {
-    constructor(uuid, path, version) {
+    constructor(uuid, path, version, {onCheckUpdates, onOpenPreferences}) {
         this.button = new PanelMenu.Button(0.5, 'Claude Code Monitor', false);
         const box = new St.BoxLayout({style_class: 'panel-status-menu-box cm-indicator'});
         this.icon = new St.Icon({
@@ -464,35 +535,78 @@ class Indicator {
         sep.add_style_class_name('cm-footer-sep');
         this.button.menu.addMenuItem(sep);
 
-        // footer: the name on the left, replaced by a clickable notice when an update
-        // is out, and the installed version on the right
-        // activatable items cannot be made so later: create it clickable, but insensitive until an update shows up
-        this.footer = new PopupMenu.PopupBaseMenuItem();
+        // footer: the name on the left (replaced by a clickable notice when an update
+        // is out, or by the result of a manual check), the installed version, then
+        // the "check for updates" and "settings" buttons
+        this.footer = new PopupMenu.PopupBaseMenuItem({reactive: false, can_focus: false});
         this.footer.add_style_class_name('cm-footer-item');
-        this.footer.setSensitive(false);
         const fbox = new St.BoxLayout({style_class: 'cm-footer', x_expand: true});
-        this.footerLabel = new St.Label({
-            text: 'Claude Code Monitor',
+        this.footerLabel = new St.Label({text: 'Claude Code Monitor', y_align: Clutter.ActorAlign.CENTER});
+        this.footerNotice = new St.Button({
+            child: this.footerLabel,
             style_class: 'cm-footer-name',
+            reactive: false,
             x_expand: true,
+            x_align: Clutter.ActorAlign.START,
             y_align: Clutter.ActorAlign.CENTER,
         });
-        fbox.add_child(this.footerLabel);
-        fbox.add_child(new St.Label({
-            text: version ? `v${version}` : '',
-            style_class: 'cm-version',
-            y_align: Clutter.ActorAlign.CENTER,
-        }));
-        this.footer.add_child(fbox);
-        this.footer.connect('activate', () => {
+        this.footerNotice.connect('clicked', () => {
             if (!this._updateUrl)
                 return;
+            this.button.menu.close();
             try {
                 Gio.AppInfo.launch_default_for_uri(this._updateUrl, null);
             } catch (e) {
                 console.warn(`[claude-code-monitor] open ${this._updateUrl}: ${e.message}`);
             }
         });
+        fbox.add_child(this.footerNotice);
+        // what a footer button does, shown in place of the notice while the pointer is over it
+        // (GNOME Shell has no tooltips)
+        const footerHint = new St.Label({
+            style_class: 'cm-footer-name cm-footer-hint',
+            visible: false,
+            x_expand: true,
+            y_align: Clutter.ActorAlign.CENTER,
+        });
+        fbox.add_child(footerHint);
+        fbox.add_child(new St.Label({
+            text: version ? `v${version}` : '',
+            style_class: 'cm-version',
+            y_align: Clutter.ActorAlign.CENTER,
+        }));
+        const footerButton = (iconName, accessibleName, onClick) => {
+            const button = new St.Button({
+                style_class: 'cm-footer-button',
+                accessible_name: accessibleName,
+                can_focus: true,
+                track_hover: true,
+                y_align: Clutter.ActorAlign.CENTER,
+                child: new St.Icon({icon_name: iconName, icon_size: 14}),
+            });
+            button.connect('clicked', () => {
+                // show the result of the click (e.g. "Checking for updates…") right away
+                footerHint.visible = false;
+                this.footerNotice.visible = true;
+                onClick();
+            });
+            button.connect('notify::hover', () => {
+                footerHint.text = accessibleName;
+                footerHint.visible = button.hover;
+                this.footerNotice.visible = !button.hover;
+            });
+            fbox.add_child(button);
+            return button;
+        };
+        footerButton('view-refresh-symbolic', 'Check for updates', () => {
+            this._setFooterText('Checking for updates…');
+            onCheckUpdates();
+        });
+        footerButton('emblem-system-symbolic', 'Settings', () => {
+            this.button.menu.close();
+            onOpenPreferences();
+        });
+        this.footer.add_child(fbox);
         this.button.menu.addMenuItem(this.footer);
 
         this._tickId = 0;
@@ -511,11 +625,39 @@ class Indicator {
         Main.panel.addToStatusArea(uuid, this.button);
     }
 
+    _setFooterText(text, extraClass = '') {
+        if (this._footerResetId) {
+            GLib.source_remove(this._footerResetId);
+            this._footerResetId = 0;
+        }
+        this.footerLabel.text = text;
+        this.footerNotice.style_class = `cm-footer-name ${extraClass}`.trim();
+        this.footerNotice.reactive = false;
+    }
+
     setUpdate(tag, url) {
+        this._updateTag = tag;
         this._updateUrl = url;
-        this.footerLabel.text = `⬆ Update available: ${tag}`;
-        this.footerLabel.style_class = 'cm-footer-name cm-update';
-        this.footer.setSensitive(true);
+        this._setFooterText(`⬆ Update available: ${tag}`, 'cm-update');
+        this.footerNotice.reactive = true;
+    }
+
+    // result of a check asked from the footer button
+    setCheckResult(result, tag, url) {
+        if (result === 'update') {
+            this.setUpdate(tag, url);
+            return;
+        }
+        if (this._updateUrl) {
+            this.setUpdate(this._updateTag, this._updateUrl);  // keep the notice of an update found earlier
+            return;
+        }
+        this._setFooterText(result === 'latest' ? '✔ Up to date' : 'Update check failed');
+        this._footerResetId = GLib.timeout_add_seconds(GLib.PRIORITY_DEFAULT, 5, () => {
+            this._footerResetId = 0;
+            this._setFooterText('Claude Code Monitor');
+            return GLib.SOURCE_REMOVE;
+        });
     }
 
     update(sessions) {
@@ -554,7 +696,9 @@ class Indicator {
     destroy() {
         if (this._tickId)
             GLib.source_remove(this._tickId);
-        this._tickId = 0;
+        if (this._footerResetId)
+            GLib.source_remove(this._footerResetId);
+        this._tickId = this._footerResetId = 0;
         this.button.destroy();
     }
 }
@@ -566,12 +710,30 @@ export default class ClaudeMonitorExtension extends Extension {
         this._dir = GLib.build_filenamev([GLib.get_user_runtime_dir(), 'claude-sessions']);
         GLib.mkdir_with_parents(this._dir, 0o700);
 
+        this._settings = this.getSettings();
         this._seen = new Map();  // session_id -> ts of the last popup shown
         this._primed = false;
-        this._popups = new PopupManager();
-        this._indicator = new Indicator(this.uuid, this.path, this.metadata['version-name']);
-        this._updates = new UpdateChecker(this.metadata['version-name'] ?? '',
-            (tag, url) => this._indicator?.setUpdate(tag, url));
+        this._popups = new PopupManager(this._settings);
+        this._indicator = new Indicator(this.uuid, this.path, this.metadata['version-name'], {
+            onCheckUpdates: () => this._updates?.checkNow(),
+            onOpenPreferences: () => this.openPreferences(),
+        });
+        this._updates = new UpdateChecker(this.metadata['version-name'] ?? '', this._settings,
+            (result, tag, url) => this._indicator?.setCheckResult(result, tag, url));
+
+        // settings apply at once
+        this._settingsIds = [
+            this._settings.connect('changed::show-done-popups', () => {
+                if (!this._settings.get_boolean('show-done-popups'))
+                    this._popups.closeKind('done');
+            }),
+            this._settings.connect('changed::show-question-popups', () => {
+                if (!this._settings.get_boolean('show-question-popups'))
+                    this._popups.closeKind('question');
+            }),
+            this._settings.connect('changed::popup-position', () => this._popups.restack()),
+            this._settings.connect('changed::hide-done-after-minutes', () => this._reload()),
+        ];
 
         this._monitor = Gio.File.new_for_path(this._dir).monitor_directory(Gio.FileMonitorFlags.NONE, null);
         this._monitorId = this._monitor.connect('changed', () => this._scheduleReload());
@@ -593,6 +755,10 @@ export default class ClaudeMonitorExtension extends Extension {
         this._monitor?.disconnect(this._monitorId);
         this._monitor?.cancel();
         this._monitor = null;
+        for (const id of this._settingsIds ?? [])
+            this._settings.disconnect(id);
+        this._settingsIds = null;
+        this._settings = null;
         this._updates?.destroy();
         this._updates = null;
         this._popups?.destroy();
@@ -625,6 +791,8 @@ export default class ClaudeMonitorExtension extends Extension {
                 continue;  // already answered in the meantime
             // when the extension starts, old events are not shown,
             // except a question still waiting for an answer
+            if (!this._settings.get_boolean(n.kind === 'done' ? 'show-done-popups' : 'show-question-popups'))
+                continue;
             if (this._primed || n.kind === 'question')
                 this._popups.show(s);
         }
@@ -635,6 +803,12 @@ export default class ClaudeMonitorExtension extends Extension {
         this._primed = true;
 
         this._popups.sync(byId);
-        this._indicator.update(sessions);
+
+        // finished sessions can leave the menu after a while (their files stay)
+        const hideAfter = this._settings.get_int('hide-done-after-minutes') * 60;
+        const now = Date.now() / 1000;
+        this._indicator.update(hideAfter
+            ? sessions.filter(s => stateOf(s) !== 'done' || now - (s.since || now) < hideAfter)
+            : sessions);
     }
 }

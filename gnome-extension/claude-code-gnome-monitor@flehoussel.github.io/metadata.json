@@ -5,6 +5,7 @@
   "shell-version": [
     "50"
   ],
-  "version-name": "0.2.0",
-  "url": "https://github.com/flehoussel/claude-code-gnome-monitor"
+  "version-name": "0.3.0",
+  "url": "https://github.com/flehoussel/claude-code-gnome-monitor",
+  "settings-schema": "org.gnome.shell.extensions.claude-code-gnome-monitor"
 }
