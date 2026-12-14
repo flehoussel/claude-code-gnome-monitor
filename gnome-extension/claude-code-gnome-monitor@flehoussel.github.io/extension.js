@@ -61,6 +61,17 @@ function label(s) {
     return s.name ? `${project} · ${s.name}` : project;
 }
 
+// St.BoxLayout has "orientation" since GNOME 48; "vertical", the only way before,
+// is deprecated since then
+function verticalBox(params) {
+    const box = new St.BoxLayout(params);
+    if ('orientation' in box)
+        box.orientation = Clutter.Orientation.VERTICAL;
+    else
+        box.vertical = true;
+    return box;
+}
+
 function processAlive(pid) {
     return GLib.file_test(`/proc/${pid}`, GLib.FileTest.EXISTS);
 }
@@ -292,9 +303,8 @@ class Popup {
         this._timeoutId = 0;
 
         const done = this.kind === 'done';
-        this.actor = new St.BoxLayout({
+        this.actor = verticalBox({
             style_class: `cm-popup cm-popup-${done ? 'done' : 'question'}`,
-            orientation: Clutter.Orientation.VERTICAL,
             reactive: true,
             track_hover: true,
             opacity: 0,
@@ -465,9 +475,8 @@ class SessionItem {
         this.item = new PopupMenu.PopupBaseMenuItem();
         const row = new St.BoxLayout({style_class: 'cm-row', x_expand: true});
         this.dot = new St.Label({text: '●', style_class: 'cm-dot', y_align: Clutter.ActorAlign.CENTER});
-        const text = new St.BoxLayout({
+        const text = verticalBox({
             style_class: 'cm-row-text',
-            orientation: Clutter.Orientation.VERTICAL,
             x_expand: true,
         });
         this.project = new St.Label({style_class: 'cm-row-project'});
@@ -575,14 +584,18 @@ class Indicator {
             style_class: 'cm-version',
             y_align: Clutter.ActorAlign.CENTER,
         }));
-        const footerButton = (iconName, accessibleName, onClick) => {
+        // icons shipped with the extension: theme ones differ between releases (Ubuntu 24.04 lacks some)
+        const footerButton = (iconFile, accessibleName, onClick) => {
             const button = new St.Button({
                 style_class: 'cm-footer-button',
                 accessible_name: accessibleName,
                 can_focus: true,
                 track_hover: true,
                 y_align: Clutter.ActorAlign.CENTER,
-                child: new St.Icon({icon_name: iconName, icon_size: 14}),
+                child: new St.Icon({
+                    gicon: Gio.icon_new_for_string(GLib.build_filenamev([path, 'icons', iconFile])),
+                    icon_size: 14,
+                }),
             });
             button.connect('clicked', () => {
                 // show the result of the click (e.g. "Checking for updates…") right away
@@ -598,11 +611,11 @@ class Indicator {
             fbox.add_child(button);
             return button;
         };
-        footerButton('view-refresh-symbolic', 'Check for updates', () => {
+        footerButton('cm-refresh-symbolic.svg', 'Check for updates', () => {
             this._setFooterText('Checking for updates…');
             onCheckUpdates();
         });
-        footerButton('emblem-system-symbolic', 'Settings', () => {
+        footerButton('cm-settings-symbolic.svg', 'Settings', () => {
             this.button.menu.close();
             onOpenPreferences();
         });

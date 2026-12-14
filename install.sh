@@ -116,6 +116,18 @@ ln -sfn "$SRC/gnome-extension/$EXT_UUID" "$EXT_LINK"
 set_extension_enabled on
 echo "✔ GNOME extension linked: $EXT_LINK (active after logging out and back in)"
 
+# GNOME silently skips an extension made for another shell version
+shell_major="$(gnome-shell --version 2>/dev/null | grep -oE '[0-9]+' | head -1)"
+if [ -n "$shell_major" ] && ! python3 -c 'import json, sys; sys.exit(sys.argv[2] not in json.load(open(sys.argv[1]))["shell-version"])' \
+    "$SRC/gnome-extension/$EXT_UUID/metadata.json" "$shell_major"; then
+  echo "⚠ GNOME Shell $shell_major is not supported by this version of the extension: GNOME will not load it." >&2
+fi
+# ...and every user extension when they are turned off (Extensions app main switch)
+if [ "$(gsettings get org.gnome.shell disable-user-extensions 2>/dev/null)" = "true" ]; then
+  echo "⚠ User extensions are turned off. Turn them on in the Extensions app, or run:" >&2
+  echo "    gsettings set org.gnome.shell disable-user-extensions false" >&2
+fi
+
 echo
 echo "→ Reload your VS Code windows (Ctrl+Shift+P > \"Developer: Reload Window\")"
 echo "  or start a new Claude conversation for the hooks to take effect."

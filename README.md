@@ -2,7 +2,7 @@
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/github/license/flehoussel/claude-code-gnome-monitor" alt="License: MIT"></a>
-  <img src="https://img.shields.io/badge/GNOME%20Shell-50-4a86cf?logo=gnome&logoColor=white" alt="GNOME Shell 50">
+  <img src="https://img.shields.io/badge/GNOME%20Shell-46--50-4a86cf?logo=gnome&logoColor=white" alt="GNOME Shell 46 to 50">
   <img src="https://img.shields.io/badge/python-3.9%2B-3776ab?logo=python&logoColor=white" alt="Python 3.9+">
   <img src="https://img.shields.io/badge/for-Claude%20Code-d97757" alt="For Claude Code">
   <a href="https://github.com/flehoussel/claude-code-gnome-monitor/commits/main"><img src="https://img.shields.io/github/last-commit/flehoussel/claude-code-gnome-monitor" alt="Last commit"></a>
@@ -49,9 +49,10 @@ It works with Claude Code in the VS Code extension, in VS Code's integrated term
 
 ## Requirements
 
-- **GNOME Shell 50** (Wayland or X11)
+- **GNOME Shell 46 to 50** (Wayland or X11): Ubuntu 24.04 or later, Fedora 40 or later…
 - **python3** (3.9 or later). The hook only uses the standard library.
 - **Claude Code**
+- **User extensions turned on**, which is the default. The **Extensions** app is the easiest way to check it and manage the extension: `sudo apt install gnome-shell-extension-prefs` on Ubuntu and Debian, `sudo dnf install gnome-extensions-app` on Fedora.
 
 ## Installation
 
